@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Power Analysis</title>
+  <style>
+    :root {
+      --bg: #141414;
+      --surface: #181818;
+      --border: #E4E4E433;
+      --text: #E4E4E4EB;
+      --text-muted: #E4E4E48D;
+      --accent: #599CE7;
+      --h0: #70B0D8;
+      --h1: #1F8A65;
+      --alpha: #C85898;
+      --beta: #F0A040;
+      --critical: #E4E4E4A0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .page {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 32px 24px 48px;
+    }
+
+    header { margin-bottom: 28px; }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 15px;
+      max-width: 640px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+    }
+
+    .panel h2 {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+
+    .control {
+      margin-bottom: 18px;
+    }
+
+    .control:last-child { margin-bottom: 0; }
+
+    .control label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 14px;
+      margin-bottom: 8px;
+    }
+
+    .control label span.value {
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+
+    .toggles {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+
+    .toggle-row .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      margin-right: 8px;
+      flex-shrink: 0;
+    }
+
+    .toggle-row .label {
+      display: flex;
+      align-items: center;
+      flex: 1;
+    }
+
+    input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .chart-panel { padding: 16px 16px 12px; }
+
+    .chart-wrap {
+      width: 100%;
+      overflow: hidden;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+        .stats {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 700px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .stat {
+      padding: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .stat .label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .stat .value {
+      font-size: 20px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat.power .value { color: var(--h1); }
+    .stat.alpha-stat .value { color: var(--alpha); }
+    .stat.beta-stat .value { color: var(--beta); }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-line {
+      width: 20px;
+      height: 2px;
+      border-radius: 1px;
+    }
+
+    .legend-area {
+      width: 14px;
+      height: 14px;
+      border-radius: 2px;
+      opacity: 0.55;
+    }
+
+    .caption {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .computed-delta {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: -4px;
+      margin-bottom: 18px;
+    }
+
+    .computed-delta span {
+      color: var(--accent);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <h1>Power Analysis</h1>
+      <p class="subtitle">
+        Visualize the sampling distribution of a test statistic under H&#8320; and H&#8321;.
+        Fixed &#945; = 0.05 (critical threshold &#177;1.96). Adjust effect size and test
+        direction; shaded regions show Type I error (&#945;) and Type II error (&#946;).
+      </p>
+    </header>
+
+    <div class="layout">
+      <aside class="panel">
+        <h2>Parameters</h2>
+
+        <div class="control">
+          <label>
+            Effect (under H&#8321;)
+            <span class="value" id="effectDisplay">0.80</span>
+          </label>
+          <input type="range" id="effect" min="0" max="5" step="0.05" value="0.80">
+        </div>
+
+        <div class="control">
+          <label>
+            Standard error (SE)
+            <span class="value" id="seDisplay">1.00</span>
+          </label>
+          <input type="range" id="se" min="0.10" max="2.00" step="0.05" value="1.00">
+        </div>
+
+        <p class="computed-delta">
+          Standardized effect (reference): &#948; = effect / SE =
+          <span id="deltaDisplay">0.80</span>
+        </p>
+
+        <div class="control">
+          <label for="testType">Test type</label>
+          <select id="testType">
+            <option value="two">Two-tailed</option>
+            <option value="right">One-tailed (right)</option>
+            <option value="left">One-tailed (left)</option>
+          </select>
+        </div>
+
+        <h2 style="margin-top: 24px;">Visibility</h2>
+        <div class="toggles">
+          <div class="toggle-row">
+            <span class="label">
+              <span class="swatch" style="background: var(--h0);"></span>
+              H&#8320; distribution
+            </span>
+            <input type="checkbox" id="showH0" checked>
+          </div>
+          <div class="toggle-row">
+            <span class="label">
+              <span class="swatch" style="background: var(--h1);"></span>
+              H&#8321; distribution
+            </span>
+            <input type="checkbox" id="showH1" checked>
+          </div>
+          <div class="toggle-row">
+            <span class="label">
+              <span class="swatch" style="background: var(--alpha);"></span>
+              &#945; region
+            </span>
+            <input type="checkbox" id="showAlpha" checked>
+          </div>
+          <div class="toggle-row">
+            <span class="label">
+              <span class="swatch" style="background: var(--beta);"></span>
+              &#946; region
+            </span>
+            <input type="checkbox" id="showBeta" checked>
+          </div>
+        </div>
+      </aside>
+
+      <main class="panel chart-panel">
+        <div class="chart-wrap">
+          <svg id="chart" viewBox="0 0 760 340" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+
+        <div class="legend" id="legend"></div>
+
+        <div class="stats">
+          <div class="stat power">
+            <div class="label">Power (1 &#8722; &#946;)</div>
+            <div class="value" id="powerValue">—</div>
+          </div>
+          <div class="stat beta-stat">
+            <div class="label">&#946; (Type II error)</div>
+            <div class="value" id="betaValue">—</div>
+          </div>
+          <div class="stat alpha-stat">
+            <div class="label">&#945; (Type I error)</div>
+            <div class="value" id="alphaValue">—</div>
+          </div>
+          <div class="stat">
+            <div class="label">&#948; (effect / SE)</div>
+            <div class="value" id="deltaStat">—</div>
+          </div>
+          <div class="stat">
+            <div class="label">Critical value(s)</div>
+            <div class="value" id="critValue" style="font-size: 16px;">—</div>
+          </div>
+        </div>
+
+        <p class="caption">
+          H&#8320;: N(0, SE&#178;) &nbsp;·&nbsp; H&#8321;: N(effect, SE&#178;) &nbsp;·&nbsp; critical values at &#177;1.96&#183;SE &nbsp;·&nbsp;
+          &#945; = rejection region under H&#8320; &nbsp;·&nbsp; &#946; = non-rejection region under H&#8321;
+        </p>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const ALPHA = 0.05;
+    const Z_CRIT_TWO = 1.96;
+    const SQRT2PI = Math.sqrt(2 * Math.PI);
+
+    function normalPdf(x, mean = 0, sd = 1) {
+      const z = (x - mean) / sd;
+      return Math.exp(-0.5 * z * z) / (sd * SQRT2PI);
+    }
+
+    function normalCdf(x, mean = 0, sd = 1) {
+      const z = (x - mean) / (sd * Math.SQRT2);
+      return 0.5 * (1 + erf(z));
+    }
+
+    function erf(x) {
+      const sign = x < 0 ? -1 : 1;
+      x = Math.abs(x);
+      const a1 = 0.254829592;
+      const a2 = -0.284496736;
+      const a3 = 1.421413741;
+      const a4 = -1.453152027;
+      const a5 = 1.061405429;
+      const p = 0.3275911;
+      const t = 1 / (1 + p * x);
+      const y = 1 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-x * x);
+      return sign * y;
+    }
+
+    function normalInv(p) {
+      if (p <= 0) return -Infinity;
+      if (p >= 1) return Infinity;
+      const a = [
+        -3.969683028665376e+01, 2.209460984245205e+02,
+        -2.759285190946656e+02, 1.383577518672690e+02,
+        -3.066479806614716e+01, 2.506628277459239e+00
+      ];
+      const b = [
+        -5.447609879822406e+01, 1.615858368580409e+02,
+        -1.556717962066717e+02, 6.680131188771972e+01,
+        -1.328068155288572e+01
+      ];
+      const c = [
+        -7.784894002430293e-03, -3.223964580411439e-01,
+        -2.400758277161838e+00, -2.549732539343734e+00,
+        4.374664141464968e+00, 2.938163982698783e+00
+      ];
+      const d = [
+        7.784695709041462e-03, 3.223964580411439e-01,
+        2.445134137142996e+00, 3.754408661907416e+00
+      ];
+      const pLow = 0.02425;
+      let q, r;
+      if (p < pLow) {
+        q = Math.sqrt(-2 * Math.log(p));
+        return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+          ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+      }
+      if (p <= 1 - pLow) {
+        q = p - 0.5;
+        r = q * q;
+        return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q /
+          (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+      }
+      q = Math.sqrt(-2 * Math.log(1 - p));
+      return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+        ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+    }
+
+    function computeCriticalValues(testType, se) {
+      if (testType === "two") {
+        return { lower: -Z_CRIT_TWO * se, upper: Z_CRIT_TWO * se };
+      }
+      if (testType === "right") {
+        return { lower: null, upper: normalInv(1 - ALPHA) * se };
+      }
+      return { lower: normalInv(ALPHA) * se, upper: null };
+    }
+
+    function computeBeta(effect, se, crit, testType) {
+      if (testType === "two") {
+        return normalCdf(crit.upper, effect, se) - normalCdf(crit.lower, effect, se);
+      }
+      if (testType === "right") {
+        return normalCdf(crit.upper, effect, se);
+      }
+      return 1 - normalCdf(crit.lower, effect, se);
+    }
+
+    function niceTickStep(range) {
+      const raw = range / 6;
+      const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+      const norm = raw / mag;
+      let step;
+      if (norm <= 1) step = 1;
+      else if (norm <= 2) step = 2;
+      else if (norm <= 5) step = 5;
+      else step = 10;
+      return step * mag;
+    }
+
+    function formatTick(t, step) {
+      const decimals = step < 0.1 ? 2 : step < 1 ? 1 : Math.abs(t) < 10 && step < 2 ? 1 : 0;
+      return t.toFixed(decimals);
+    }
+
+    function curvePath(xMin, xMax, mean, sd, xScale, yScale, steps = 200) {
+      const pts = [];
+      for (let i = 0; i <= steps; i++) {
+        const x = xMin + (xMax - xMin) * (i / steps);
+        pts.push([xScale(x), yScale(normalPdf(x, mean, sd))]);
+      }
+      return `M ${pts.map(p => p.join(",")).join(" L ")}`;
+    }
+
+    function areaPath(xStart, xEnd, mean, sd, xScale, yScale, steps = 120) {
+      if (xEnd <= xStart) return "";
+      const pts = [];
+      for (let i = 0; i <= steps; i++) {
+        const x = xStart + (xEnd - xStart) * (i / steps);
+        pts.push([xScale(x), yScale(normalPdf(x, mean, sd))]);
+      }
+      let d = `M ${xScale(xStart)},${yScale(0)} L ${pts[0].join(",")}`;
+      for (let i = 1; i < pts.length; i++) d += ` L ${pts[i].join(",")}`;
+      d += ` L ${xScale(xEnd)},${yScale(0)} Z`;
+      return d;
+    }
+
+    const els = {
+      effect: document.getElementById("effect"),
+      se: document.getElementById("se"),
+      testType: document.getElementById("testType"),
+      showH0: document.getElementById("showH0"),
+      showH1: document.getElementById("showH1"),
+      showAlpha: document.getElementById("showAlpha"),
+      showBeta: document.getElementById("showBeta"),
+      chart: document.getElementById("chart"),
+      legend: document.getElementById("legend"),
+      effectDisplay: document.getElementById("effectDisplay"),
+      seDisplay: document.getElementById("seDisplay"),
+      deltaDisplay: document.getElementById("deltaDisplay"),
+      deltaStat: document.getElementById("deltaStat"),
+      powerValue: document.getElementById("powerValue"),
+      betaValue: document.getElementById("betaValue"),
+      alphaValue: document.getElementById("alphaValue"),
+      critValue: document.getElementById("critValue"),
+    };
+
+    function render() {
+      const effect = parseFloat(els.effect.value);
+      const se = parseFloat(els.se.value);
+      const delta = se > 0 ? effect / se : 0;
+      const testType = els.testType.value;
+      const showH0 = els.showH0.checked;
+      const showH1 = els.showH1.checked;
+      const showAlpha = els.showAlpha.checked;
+      const showBeta = els.showBeta.checked;
+
+      els.effectDisplay.textContent = effect.toFixed(2);
+      els.seDisplay.textContent = se.toFixed(2);
+      els.deltaDisplay.textContent = delta.toFixed(2);
+      els.deltaStat.textContent = delta.toFixed(2);
+
+      const crit = computeCriticalValues(testType, se);
+      const beta = computeBeta(effect, se, crit, testType);
+      const power = 1 - beta;
+
+      els.powerValue.textContent = power.toFixed(3);
+      els.betaValue.textContent = beta.toFixed(3);
+      els.alphaValue.textContent = ALPHA.toFixed(2);
+
+      if (testType === "two") {
+        els.critValue.textContent = `\u00B1${(Z_CRIT_TWO * se).toFixed(2)}`;
+      } else if (testType === "right") {
+        els.critValue.textContent = crit.upper.toFixed(2);
+      } else {
+        els.critValue.textContent = crit.lower.toFixed(2);
+      }
+
+      const margin = { top: 24, right: 24, bottom: 44, left: 52 };
+      const width = 760;
+      const height = 340;
+      const plotW = width - margin.left - margin.right;
+      const plotH = height - margin.top - margin.bottom;
+
+      let xMin = Math.min(-3 * se, crit.lower !== null ? crit.lower - se : -3 * se);
+      let xMax = Math.max(effect + 3 * se, crit.upper !== null ? crit.upper + se : 3 * se);
+      xMin = Math.min(xMin, -se);
+      xMax = Math.max(xMax, effect + se, se);
+
+      const yMax = Math.max(
+        normalPdf(0, 0, se),
+        normalPdf(effect, effect, se),
+        0.05
+      ) * 1.12;
+
+      const xScale = x => margin.left + ((x - xMin) / (xMax - xMin)) * plotW;
+      const yScale = y => margin.top + plotH - (y / yMax) * plotH;
+
+      const parts = [];
+
+      parts.push(`
+        <rect x="0" y="0" width="${width}" height="${height}" fill="#181818"/>
+        <line x1="${margin.left}" y1="${yScale(0)}" x2="${width - margin.right}" y2="${yScale(0)}"
+              stroke="#E4E4E433" stroke-width="1"/>
+        <line x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${yScale(0)}"
+              stroke="#E4E4E433" stroke-width="1"/>
+      `);
+
+      const tickStep = niceTickStep(xMax - xMin);
+      const xTicks = [];
+      for (let t = Math.ceil(xMin / tickStep) * tickStep; t <= xMax + tickStep * 0.001; t += tickStep) {
+        xTicks.push(t);
+      }
+
+      xTicks.forEach(t => {
+        const px = xScale(t);
+        parts.push(`
+          <line x1="${px}" y1="${yScale(0)}" x2="${px}" y2="${yScale(0) + 5}" stroke="#E4E4E45E" stroke-width="1"/>
+          <text x="${px}" y="${height - 14}" text-anchor="middle" fill="#E4E4E48D" font-size="11">${formatTick(t, tickStep)}</text>
+        `);
+      });
+
+      parts.push(`
+        <text x="${margin.left + plotW / 2}" y="${height - 2}" text-anchor="middle"
+              fill="#E4E4E48D" font-size="12">Estimate</text>
+        <text x="14" y="${margin.top + plotH / 2}" text-anchor="middle"
+              fill="#E4E4E48D" font-size="12"
+              transform="rotate(-90 14 ${margin.top + plotH / 2})">Density</text>
+      `);
+
+      if (showBeta) {
+        if (testType === "two") {
+          parts.push(`<path d="${areaPath(crit.lower, crit.upper, effect, se, xScale, yScale)}" fill="#F0A040" fill-opacity="0.45"/>`);
+        } else if (testType === "right") {
+          parts.push(`<path d="${areaPath(xMin, crit.upper, effect, se, xScale, yScale)}" fill="#F0A040" fill-opacity="0.45"/>`);
+        } else {
+          parts.push(`<path d="${areaPath(crit.lower, xMax, effect, se, xScale, yScale)}" fill="#F0A040" fill-opacity="0.45"/>`);
+        }
+      }
+
+      if (showAlpha) {
+        if (testType === "two") {
+          parts.push(`<path d="${areaPath(xMin, crit.lower, 0, se, xScale, yScale)}" fill="#C85898" fill-opacity="0.45"/>`);
+          parts.push(`<path d="${areaPath(crit.upper, xMax, 0, se, xScale, yScale)}" fill="#C85898" fill-opacity="0.45"/>`);
+        } else if (testType === "right") {
+          parts.push(`<path d="${areaPath(crit.upper, xMax, 0, se, xScale, yScale)}" fill="#C85898" fill-opacity="0.45"/>`);
+        } else {
+          parts.push(`<path d="${areaPath(xMin, crit.lower, 0, se, xScale, yScale)}" fill="#C85898" fill-opacity="0.45"/>`);
+        }
+      }
+
+      if (showH0) {
+        parts.push(`<path d="${curvePath(xMin, xMax, 0, se, xScale, yScale)}" fill="none" stroke="#70B0D8" stroke-width="2.5"/>`);
+      }
+
+      if (showH1) {
+        parts.push(`<path d="${curvePath(xMin, xMax, effect, se, xScale, yScale)}" fill="none" stroke="#1F8A65" stroke-width="2.5"/>`);
+      }
+
+      const critLines = [];
+      if (crit.lower !== null) critLines.push(crit.lower);
+      if (crit.upper !== null && crit.upper !== crit.lower) critLines.push(crit.upper);
+
+      critLines.forEach(c => {
+        const px = xScale(c);
+        parts.push(`
+          <line x1="${px}" y1="${margin.top}" x2="${px}" y2="${yScale(0)}"
+                stroke="#E4E4E4A0" stroke-width="1.5" stroke-dasharray="5,4"/>
+          <text x="${px + 4}" y="${margin.top + 12}" fill="#E4E4E4A0" font-size="10">${c.toFixed(2)}</text>
+        `);
+      });
+
+      if (showH1 && effect !== 0) {
+        const px = xScale(effect);
+        parts.push(`
+          <line x1="${px}" y1="${yScale(normalPdf(effect, effect, se))}" x2="${px}" y2="${yScale(0)}"
+                stroke="#1F8A65" stroke-width="1" stroke-opacity="0.5"/>
+          <text x="${px}" y="${margin.top + 26}" text-anchor="middle" fill="#1F8A65" font-size="10">effect=${effect.toFixed(2)}</text>
+        `);
+      }
+
+      els.chart.innerHTML = parts.join("");
+
+      const se2 = (se * se).toFixed(2);
+      const legendItems = [];
+      if (showH0) legendItems.push(`<span class="legend-item"><span class="legend-line" style="background:var(--h0)"></span>H&#8320;: N(0, ${se2})</span>`);
+      if (showH1) legendItems.push(`<span class="legend-item"><span class="legend-line" style="background:var(--h1)"></span>H&#8321;: N(${effect.toFixed(2)}, ${se2})</span>`);
+      if (showAlpha) legendItems.push(`<span class="legend-item"><span class="legend-area" style="background:var(--alpha)"></span>&#945; (Type I)</span>`);
+      if (showBeta) legendItems.push(`<span class="legend-item"><span class="legend-area" style="background:var(--beta)"></span>&#946; (Type II)</span>`);
+      els.legend.innerHTML = legendItems.join("");
+    }
+
+    ["input", "change"].forEach(evt => {
+      els.effect.addEventListener(evt, render);
+      els.se.addEventListener(evt, render);
+      els.testType.addEventListener(evt, render);
+      els.showH0.addEventListener(evt, render);
+      els.showH1.addEventListener(evt, render);
+      els.showAlpha.addEventListener(evt, render);
+      els.showBeta.addEventListener(evt, render);
+    });
+
+    render();
+  </script>
+</body>
+</html>
